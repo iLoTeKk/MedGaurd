@@ -68,14 +68,17 @@ class InMemoryRepository(PrescriptionRepository):
 
     # --- Patients & Medications ----------------------------------------------
 
-    def list_patients(self, owner_username: str) -> list[Patient]:
-        """Return all stored patients managed by owner_username, sorted by patient ID."""
-        owned = [
-            patient
-            for pid, patient in self._patients.items()
-            if self._patient_owner.get(pid) == owner_username
-        ]
-        return sorted(owned, key=lambda p: p.id)
+    def list_patients(self, owner_username: str | None = None) -> list[Patient]:
+        """Return stored patients for owner_username, or all patients when owner_username is None."""
+        if owner_username is None:
+            patients = list(self._patients.values())
+        else:
+            patients = [
+                patient
+                for pid, patient in self._patients.items()
+                if self._patient_owner.get(pid) == owner_username
+            ]
+        return sorted(patients, key=lambda p: p.id)
 
     def is_patient_managed_by(self, patient_id: str, owner_username: str) -> bool:
         """Return True if patient_id is linked to owner_username in memory."""

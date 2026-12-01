@@ -48,8 +48,8 @@ class PrescriptionRepository(ABC):
     # --- Patients & Medications ----------------------------------------------
 
     @abstractmethod
-    def list_patients(self, owner_username: str) -> list[Patient]:
-        """Return all patients managed by the given user, ordered by ID."""
+    def list_patients(self, owner_username: str | None = None) -> list[Patient]:
+        """Return patients managed by owner_username, or all patients when None."""
         pass
 
     @abstractmethod

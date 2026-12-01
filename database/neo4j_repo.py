@@ -133,18 +133,27 @@ class Neo4jRepository(PrescriptionRepository):
 
     # --- Patients & Medications ----------------------------------------------
 
-    def list_patients(self, owner_username: str) -> list[Patient]:
-        """Query :Patient nodes linked via (:User)-[:MANAGES]->(:Patient) for owner_username."""
+    def list_patients(self, owner_username: str | None = None) -> list[Patient]:
+        """Query :Patient nodes for owner_username, or all patients when owner_username is None."""
 
         def _tx(tx):
-            rows = tx.run(
-                """
-                MATCH (:User {username: $owner})-[:MANAGES]->(p:Patient)
-                RETURN p.id AS id, p.name AS name, p.age AS age, p.weight_kg AS weight_kg
-                ORDER BY p.id
-                """,
-                owner=owner_username,
-            )
+            if owner_username is None:
+                rows = tx.run(
+                    """
+                    MATCH (p:Patient)
+                    RETURN p.id AS id, p.name AS name, p.age AS age, p.weight_kg AS weight_kg
+                    ORDER BY p.id
+                    """
+                )
+            else:
+                rows = tx.run(
+                    """
+                    MATCH (:User {username: $owner})-[:MANAGES]->(p:Patient)
+                    RETURN p.id AS id, p.name AS name, p.age AS age, p.weight_kg AS weight_kg
+                    ORDER BY p.id
+                    """,
+                    owner=owner_username,
+                )
             return [
                 Patient(
                     id=r["id"],

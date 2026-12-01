@@ -145,7 +145,8 @@ def create_app(repo: PrescriptionRepository, secret_key: str) -> Flask:
             {"patient": p, "conditions": repo.get_patient_conditions(p.id)}
             for p in patients
         ]
-        alerts = repo.list_alerts(limit=10, owner_username=user.username)
+        alert_owner = None if user.role == "PHARMACIST" else user.username
+        alerts = repo.list_alerts(limit=10, owner_username=alert_owner)
         return render_template(
             "dashboard.html",
             user=user,
@@ -188,7 +189,8 @@ def create_app(repo: PrescriptionRepository, secret_key: str) -> Flask:
         user = _current_user()
         if user is None:
             return redirect(url_for("login_page"))
-        alerts = repo.list_alerts(limit=50, owner_username=user.username)
+        alert_owner = None if user.role == "PHARMACIST" else user.username
+        alerts = repo.list_alerts(limit=50, owner_username=alert_owner)
         return render_template(
             "alerts.html",
             user=user,

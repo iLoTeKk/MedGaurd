@@ -68,11 +68,11 @@ class PrescriptionService:
     # ------------------------------------------------------------------ helpers
 
     def _get_accessible_patient(self, patient_id: str, user: User) -> Patient:
-        """Return the patient, or raise if it does not exist or is not managed by this user."""
+        """Return the patient, enforcing ownership for doctors while allowing pharmacist review."""
         patient = self._repo.get_patient(patient_id)
         if patient is None:
             raise NotFoundError(f"Patient '{patient_id}' was not found.")
-        if not self._repo.is_patient_managed_by(patient_id, user.username):
+        if user.role != "PHARMACIST" and not self._repo.is_patient_managed_by(patient_id, user.username):
             raise AuthorizationError(f"You do not have access to patient '{patient_id}'.")
         return patient
 
@@ -173,8 +173,9 @@ class PrescriptionService:
         )
 
     def list_patients_for_user(self, user: User) -> list[Patient]:
-        """Return only the patients owned/managed by the given clinician."""
-        return self._repo.list_patients(user.username)
+        """Return all patients for pharmacists, or only managed patients for doctors."""
+        owner = None if user.role == "PHARMACIST" else user.username
+        return self._repo.list_patients(owner)
 
     def get_patient_overview(self, patient_id: str, user: User) -> dict:
         """Verify ownership, then return the patient's profile, conditions, history, and graph."""

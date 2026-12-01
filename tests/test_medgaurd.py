@@ -266,3 +266,49 @@ def test_register_medications_and_404_routes():
     not_found = client.get("/this-page-does-not-exist")
     assert not_found.status_code == 404
     assert b"404" in not_found.data
+
+
+def test_pharmacist_can_review_and_override_doctors_patient():
+    repo = make_repo()
+    app = create_app(repo, "test-secret")
+    app.config["TESTING"] = True
+    client = app.test_client()
+
+    # Doctor prescribes OMEPRAZOLE for P1 (Warfarin) -> NEEDS_OVERRIDE
+    client.post("/login", data={"username": "dr_sara", "password": "doctor123"})
+    doc_res = client.post(
+        "/patients/P1/prescribe",
+        data={
+            "med_code": "OMEPRAZOLE",
+            "dose_mg": "20",
+            "frequency_per_day": "1",
+            "policy": "strict",
+        },
+    )
+    assert doc_res.status_code == 200
+    assert b"Needs pharmacist review" in doc_res.data
+
+    # Pharmacist logs in, sees P1 in alerts and patient chart, and overrides with reason
+    client.post("/logout")
+    client.post("/login", data={"username": "pharm_ali", "password": "pharma123"})
+
+    alerts_res = client.get("/alerts")
+    assert alerts_res.status_code == 200
+    assert b"Ali Kaya" in alerts_res.data
+
+    chart_res = client.get("/patients/P1")
+    assert chart_res.status_code == 200
+    assert b"Ali Kaya" in chart_res.data
+
+    override_res = client.post(
+        "/patients/P1/prescribe",
+        data={
+            "med_code": "OMEPRAZOLE",
+            "dose_mg": "20",
+            "frequency_per_day": "1",
+            "policy": "override",
+            "override_reason": "Gastroprotection required; INR monitored weekly.",
+        },
+    )
+    assert override_res.status_code == 200
+    assert b"Approved by pharmacist" in override_res.data
